@@ -1,0 +1,348 @@
+---
+description: The CKKS scheme from RLWE and canonical embedding to encryption, relinearization, rescaling, rotations, and encrypted machine learning.
+---
+
+# CKKS
+
+CKKS supports arithmetic on encrypted vectors of approximate real or complex numbers. The decryptor holds a secret key, while an evaluator uses public evaluation material to compute additions, multiplications, and slot permutations. For an admissible computation $f$, the goal is
+
+$$
+\operatorname{Decode}_{\Delta_{\mathrm{out}}}
+\!\left(\operatorname{Dec}_{s}
+\bigl(\operatorname{Eval}_{\mathrm{evk}}(f,\mathbf c)\bigr)\right)
+=f(\mathbf z)+\boldsymbol\eta,
+$$
+
+where $\mathbf c$ encrypts an encoding of $\mathbf z$ and $\boldsymbol\eta$ is the accumulated approximation error. Precision, multiplicative depth, and ciphertext security must be analyzed together.
+
+The presentation below uses a power-of-two cyclotomic ring and a two-component RLWE encryption scheme. It describes the algebra of CKKS; the gadget decomposition used for relinearization is an explanatory variant. RNS implementations use optimized modulus chains and key-switching algorithms. The starting references are [CKKS](https://eprint.iacr.org/2016/421) and its [full RNS variant](https://eprint.iacr.org/2018/931).
+
+## Rings, moduli, and notation
+
+For a power-of-two $N$, define
+
+$$
+R=\mathbb Z[X]/(X^N+1),\qquad
+R_Q=R/QR.
+$$
+
+The relation $X^N=-1$ makes multiplication a negacyclic polynomial convolution. An element of $R_Q$ is represented by $N$ coefficients modulo $Q$. A modulus chain takes the form
+
+$$
+Q_\ell=\prod_{j=0}^{\ell}q_j,
+\qquad Q_\ell=q_\ell Q_{\ell-1}.
+$$
+
+At level $\ell$, a ciphertext lies in $R_{Q_\ell}^2$. Its **scale** $\Delta$ describes the relation between an encoded polynomial and the numerical values in its slots. Level and scale are different pieces of information.
+
+| Symbol | Meaning |
+| --- | --- |
+| $N$ | Ring dimension; ordinary complex packing has $S=N/2$ slots |
+| $Q_\ell$ | Ciphertext modulus at the current level |
+| $\Delta$ | Encoding or ciphertext scale |
+| $s,u$ | Small secret and ephemeral encryption polynomials |
+| $e,e_0,e_1$ | Error polynomials sampled from specified distributions |
+| $[a]_Q$ | Coefficientwise centered representative modulo $Q$ |
+
+RNS represents a polynomial modulo $Q_\ell$ through its residues modulo the $q_j$. For NTT-friendly primes, polynomial multiplication can be performed efficiently in each residue ring. These representation choices do not change the plaintext-slot meaning of the ciphertext. [Full RNS CKKS](https://eprint.iacr.org/2018/931).
+
+## RLWE: noisy equations with ring structure
+
+For a fixed secret $s$, a coefficient-ring RLWE sample has the form
+
+$$
+a\leftarrow R_Q,\qquad e\leftarrow\chi,\qquad
+(a,b)=(a,as+e)\pmod Q.
+$$
+
+Multiple samples use the same $s$, with fresh independent $a$ and $e$. **Search RLWE** asks for the secret. **Decisional RLWE** asks whether the samples can be distinguished from independent uniform pairs. For $t$ samples, write
+
+$$
+\begin{aligned}
+\mathcal L_{s,\chi}^{(t)}
+ &=\bigl((a_i,a_i s+e_i)\bigr)_{i=1}^{t},\\
+\mathcal U^{(t)}
+ &=\bigl((a_i,v_i)\bigr)_{i=1}^{t},
+\end{aligned}
+$$
+
+with uniform $a_i,v_i\in R_Q$. A decisional advantage is
+
+$$
+\operatorname{Adv}^{\mathrm{RLWE}}(\mathcal D)
+=\left|\Pr[\mathcal D(\mathcal L_{s,\chi}^{(t)})=1]
+-\Pr[\mathcal D(\mathcal U^{(t)})=1]\right|,
+$$
+
+where the experiment also samples $s$ from the specified secret distribution.
+
+Without error, any sample with invertible $a$ reveals $s=a^{-1}b$. With error, this calculation gives $s+a^{-1}e$ modulo $Q$; multiplication by $a^{-1}$ does not generally preserve the smallness of $e$. The problem becomes a structured noisy linear system rather than ordinary exact linear algebra.
+
+The ring structure supplies efficiency, but it is also part of the assumption. The foundational RLWE reductions concern precisely defined number fields, error distributions, and parameter regimes. The coefficient-ring notation here is a convenient presentation for power-of-two cyclotomics, not a statement that all small-secret distributions inherit every reduction unchanged. [Lyubashevsky, Peikert, and Regev](https://eprint.iacr.org/2012/230).
+
+Concrete security depends on the full parameter set, including the largest moduli exposed by evaluation keys. Increasing $Q$ at fixed $N$ to support more computation can reduce the estimated cost of lattice attacks. Small or sparse secret choices also require their own parameter analysis.
+
+## Encoding vectors through the canonical embedding
+
+Let $\zeta=\exp(\pi i/N)$. The roots of $X^N+1$ are $\zeta^{2j+1}$ for $0\leq j<N$. The canonical embedding evaluates a polynomial at these roots:
+
+$$
+\sigma(a)=\bigl(a(\zeta^{2j+1})\bigr)_{j=0}^{N-1}.
+$$
+
+For a real-coefficient polynomial, conjugate roots yield conjugate values. Only $S=N/2$ complex coordinates are independent. Let $\pi$ select one coordinate from each conjugate pair, and let $\pi^{-1}$ fill in the conjugates.
+
+For $\mathbf z\in\mathbb C^S$, encoding at scale $\Delta$ can be written as
+
+$$
+m=\operatorname{Encode}_{\Delta}(\mathbf z)
+=\left\lfloor\Delta\,\sigma^{-1}(\pi^{-1}(\mathbf z))\right\rceil_R,
+$$
+
+where the inverse embedding is taken over real-coefficient polynomials and $\lfloor\cdot\rceil_R$ rounds coefficients to integers. Decoding is
+
+$$
+\operatorname{Decode}_{\Delta}(m)=\Delta^{-1}\pi(\sigma(m)).
+$$
+
+Evaluation preserves addition and multiplication:
+
+$$
+\sigma(a+b)=\sigma(a)+\sigma(b),\qquad
+\sigma(ab)=\sigma(a)\odot\sigma(b).
+$$
+
+Here $\odot$ denotes componentwise multiplication. This is why one polynomial ciphertext supports SIMD arithmetic on many slots. The exact embedding is a ring homomorphism; integer rounding makes the numerical encoding approximate.
+
+Define the canonical norm by
+
+$$
+\|a\|_{\mathrm{can}}=\max_j|a(\zeta^{2j+1})|.
+$$
+
+Coefficient rounding contributes at most $1/2$ per coefficient, so a simple, conservative bound is
+
+$$
+\|\operatorname{Decode}_{\Delta}(m)-\mathbf z\|_\infty
+\leq \frac{N}{2\Delta}.
+$$
+
+This bound follows directly from the triangle inequality at roots of unit magnitude. It is an elementary worst-case bound, not a prediction of typical encoding error.
+
+## Key generation, encryption, and decryption
+
+Sample a small secret $s$, a uniform $a\in R_{Q_L}$, and an error $e\leftarrow\chi$. Set
+
+$$
+sk=s,\qquad pk=(b,a),\qquad b=-as+e\pmod{Q_L}.
+$$
+
+The sign convention is chosen so that decryption uses $c_0+c_1s$. To encrypt an encoded polynomial $m$, sample a small ephemeral $u$ and fresh errors $e_0,e_1$, then compute
+
+$$
+\begin{aligned}
+c_0&=bu+e_0+m\pmod{Q_L},\\
+c_1&=au+e_1\pmod{Q_L}.
+\end{aligned}
+$$
+
+The secret-key phase is
+
+$$
+\begin{aligned}
+c_0+c_1s
+&=m+(b+as)u+e_0+e_1s\\
+&=m+eu+e_0+e_1s\pmod{Q_L}.
+\end{aligned}
+$$
+
+Thus $\operatorname{Dec}_s(c)=[c_0+c_1s]_{Q_L}$ is a noisy encoded message. If the phase does not wrap modulo $Q_L$, decoding returns the intended vector plus error. A sufficient no-wrap condition is
+
+$$
+\|m+e_{\mathrm{enc}}\|_{\mathrm{coef},\infty}<Q_L/2,
+\qquad e_{\mathrm{enc}}=eu+e_0+e_1s.
+$$
+
+The coefficient norm controls modular wraparound; the canonical norm controls slot error. For example, $\|e_{\mathrm{enc}}\|_{\mathrm{can}}\leq E$ gives
+
+$$
+\|\operatorname{Decode}_{\Delta}(\operatorname{Dec}_s(c))
+-\mathbf z\|_\infty
+\leq\frac{N/2+E}{\Delta}.
+$$
+
+This is an algebraic correctness calculation. A confidentiality proof must additionally justify the public-key, challenge-ciphertext, and evaluation-key distributions under explicit assumptions.
+
+## Addition and multiplication
+
+For ciphertexts at compatible levels and scales, addition is componentwise:
+
+$$
+c^{\mathrm{add}}=(c_0+d_0,c_1+d_1)\pmod{Q_\ell}.
+$$
+
+If their phases are $m_1+e_1$ and $m_2+e_2$, the new phase is $m_1+m_2+e_1+e_2$. At a common scale, this represents a slotwise sum.
+
+Multiplication first produces three components:
+
+$$
+\begin{aligned}
+t_0&=c_0d_0,\\
+t_1&=c_0d_1+c_1d_0,\\
+t_2&=c_1d_1.
+\end{aligned}
+$$
+
+They decrypt with the extended secret $(1,s,s^2)$:
+
+$$
+t_0+t_1s+t_2s^2
+=(m_1+e_1)(m_2+e_2).
+$$
+
+The message becomes $m_1m_2$, the scale becomes $\Delta_1\Delta_2$, and the error before key switching is
+
+$$
+e_{\mathrm{mult}}=m_1e_2+m_2e_1+e_1e_2.
+$$
+
+Using submultiplicativity of the canonical norm gives
+
+$$
+\|e_{\mathrm{mult}}\|_{\mathrm{can}}
+\leq\|m_1\|_{\mathrm{can}}E_2
++\|m_2\|_{\mathrm{can}}E_1+E_1E_2.
+$$
+
+Large intermediate values amplify error. Normalizing an ML model's input domain therefore helps both polynomial approximation and numerical error control.
+
+## Relinearization and evaluation keys
+
+Relinearization converts the three-component product back to two components. In a simple gadget-based presentation, decompose
+
+$$
+t_2=\sum_{j=0}^{J-1}B^j d_j\pmod{Q_\ell}
+$$
+
+into small digit polynomials $d_j$. Evaluation keys satisfy
+
+$$
+\mathrm{rlk}_{j,0}+\mathrm{rlk}_{j,1}s
+=B^j s^2+\epsilon_j\pmod{Q_\ell}.
+$$
+
+For example, they can be formed as $\mathrm{rlk}_j=(-a_js+B^js^2+\epsilon_j,a_j)$. Set
+
+$$
+(c'_0,c'_1)=(t_0,t_1)+\sum_j d_j\,\mathrm{rlk}_j.
+$$
+
+Then
+
+$$
+c'_0+c'_1s=t_0+t_1s+t_2s^2+\sum_jd_j\epsilon_j.
+$$
+
+The last sum is key-switching error. Relinearization reduces ciphertext size; it does not reduce the scale. Practical implementations use more efficient RNS or hybrid variants, so the displayed keys are not a library serialization format.
+
+These keys contain encryptions of secret-dependent values such as $s^2$. Their security needs an applicable evaluation-key argument or assumption; it does not follow simply by citing a fresh-message IND-CPA experiment.
+
+## Rescaling and level management
+
+After multiplication, the scale often needs to be brought back near its working value. Dropping $q_\ell$ from the modulus chain performs a rescale of the form
+
+$$
+c_i^{\mathrm{new}}
+=\left[\left\lfloor\frac{c_i}{q_\ell}\right\rceil\right]_{Q_{\ell-1}},
+\qquad
+\Delta_{\mathrm{new}}=\frac{\Delta_1\Delta_2}{q_\ell}.
+$$
+
+Using compatible coefficient representatives, write the rounding polynomials as $\xi_0,\xi_1$. The new phase satisfies
+
+$$
+D_s(c^{\mathrm{new}})
+\equiv\frac{m+e}{q_\ell}+\xi_0+\xi_1s
+\pmod{Q_{\ell-1}},
+$$
+
+where $D_s$ denotes the decryption phase and the relation is interpreted in the real-coefficient ring modulo $Q_{\ell-1}$. Consequently,
+
+$$
+E_{\mathrm{new}}
+\leq\frac{E}{q_\ell}+\|\xi_0+\xi_1s\|_{\mathrm{can}}.
+$$
+
+Both the message scale and the inherited error are divided; rounding adds new error. If $\Delta_1\approx\Delta_2\approx\Delta$ and $q_\ell\approx\Delta$, the new scale is again near $\Delta$.
+
+Ciphertext addition requires compatible moduli and numerical scales. Merely assigning the same scale metadata to two differently scaled phases changes their interpretation; it does not algebraically align them. Implementations schedule modulus alignment, plaintext multiplications, and rescaling to preserve the intended values.
+
+## Rotations and packed linear algebra
+
+For odd $k$, the Galois automorphism
+
+$$
+\kappa_k:a(X)\longmapsto a(X^k)\pmod{X^N+1}
+$$
+
+permutes embedding coordinates. Applying it to a ciphertext changes the effective secret from $s$ to $\kappa_k(s)$. A rotation key switches the result back to $s$; suitable automorphisms implement cyclic slot rotations under the chosen slot ordering. Conjugation is another such operation.
+
+For a public weight vector $\mathbf w$, encrypting $\mathbf z$ permits a packed dot product. First multiply by an encoded plaintext $\mathbf w$, obtaining an encryption of $\mathbf z\odot\mathbf w$. For $S=2^k$ slots, accumulate
+
+$$
+h_0=\operatorname{MulPlain}
+\bigl(c,\operatorname{Encode}_{\Delta_w}(\mathbf w)\bigr),\qquad
+h_{j+1}=h_j+\operatorname{Rot}_{2^j}(h_j),
+\quad 0\leq j<k.
+$$
+
+Here $c$ encrypts $\mathbf z$, and $h_0$ is the result of plaintext multiplication, with its scale managed appropriately. Each slot of $h_k$ approximates $\sum_{i=0}^{S-1}z_iw_i$. Shorter vectors can be zero-padded. This uses $\log_2 S$ rotation-and-add stages. Public plaintext weights do not require ciphertext-ciphertext relinearization; encrypted weights do.
+
+## Example: encrypted linear-model inference
+
+A linear score followed by a sigmoid is
+
+$$
+t=\mathbf w^\top\mathbf z+\beta,\qquad
+\operatorname{sigmoid}(t)=\frac{1}{1+e^{-t}}.
+$$
+
+The linear score uses packed products, rotations, and additions. The sigmoid is usually replaced by a polynomial $p_d$ on a chosen bounded interval. For example, an odd cubic plus a constant has the form
+
+$$
+p_3(t)=a_0+a_1t+a_3t^3.
+$$
+
+Coefficients must be selected for the intended interval and approximation criterion. If
+
+$$
+\sup_{|t|\leq M}|p_d(t)-\operatorname{sigmoid}(t)|\leq\epsilon_{\mathrm{poly}},
+$$
+
+and CKKS evaluation returns $\widetilde y$ with $|\widetilde y-p_d(t)|\leq\epsilon_{\mathrm{HE}}$, then
+
+$$
+|\widetilde y-\operatorname{sigmoid}(t)|
+\leq\epsilon_{\mathrm{poly}}+\epsilon_{\mathrm{HE}}.
+$$
+
+The second term includes input encoding, encryption, intermediate arithmetic, and scale-management error relative to the intended polynomial computation. Increasing polynomial degree can reduce approximation error while increasing multiplicative depth and CKKS error. The [OpenFHE examples](https://openfhe-development.readthedocs.io/en/latest/sphinx_rsts/intro/quickstart.html) illustrate packed arithmetic, rotations, and polynomial evaluation.
+
+## Leveled evaluation and bootstrapping
+
+A leveled parameter set supplies enough modulus for a planned arithmetic circuit. Repeated rescaling consumes the modulus chain. Multiplicative depth, intermediate magnitudes, desired output precision, and evaluation-key costs determine how much headroom is needed.
+
+Bootstrapping refreshes a low-level ciphertext so further evaluation is possible. Approximate CKKS bootstrapping includes linear transforms between coefficient and slot representations and an approximate modular-reduction step. It introduces its own error and computational cost; it does not recover digits already lost. This extends the leveled scheme toward fully homomorphic evaluation. [Bootstrapping for Approximate Homomorphic Encryption](https://eprint.iacr.org/2018/153).
+
+## Correctness and confidentiality
+
+For a target absolute error $\epsilon$, a numerical goal is
+
+$$
+\Pr[\|\widetilde{f(\mathbf z)}-f(\mathbf z)\|_\infty\leq\epsilon]
+\geq1-\delta_{\mathrm{fail}}.
+$$
+
+This bounds computation error. IND-CPA instead bounds an adversary's distinguishing advantage when it sees ciphertexts and public material. Releasing decoded results exposes another interface: if $y$ is known and $\widetilde y=y+\eta$ is disclosed, then $\eta=\widetilde y-y$ becomes observable.
+
+The [IND-CPA-D note](ind-cpa-d.md) explains that additional security question. The [foundations note](../foundations/security.md) separates assumptions, security experiments, reductions, and correctness arguments. The original CKKS paper gives construction and error analyses; it should not be treated as a standalone, complete worked IND-CPA-to-RLWE reduction for every modern CKKS implementation.
