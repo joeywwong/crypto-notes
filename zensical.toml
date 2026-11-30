@@ -7,6 +7,7 @@ nav = [
   { "Foundations" = [
     { "Security definitions and reductions" = "foundations/security.md" },
   ] },
+  { "Hardness Assumptions" = "hardness-assumptions.md" },
   { "Zero-knowledge arguments" = [
     { "Pairings and bilinear maps" = "zero-knowledge/pairings.md" },
     { "Groth16" = "zero-knowledge/groth16.md" },
