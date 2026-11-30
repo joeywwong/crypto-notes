@@ -1,18 +1,16 @@
 [project]
 site_name = "Cryptography Notes"
 site_url = "https://joeywwong.github.io/crypto-notes/"
-site_description = "Bilinear pairings, Groth16, and the security of approximate homomorphic encryption."
-exclude_docs = "/homomorphic-encryption/research.md"
+site_description = "Notes on cryptographic hardness assumptions and approximate homomorphic encryption."
+exclude_docs = """
+/foundations/security.md
+/zero-knowledge/pairings.md
+/zero-knowledge/groth16.md
+/homomorphic-encryption/research.md
+"""
 nav = [
   { "Overview" = "index.md" },
-  { "Foundations" = [
-    { "Security definitions and reductions" = "foundations/security.md" },
-  ] },
   { "Hardness Assumptions" = "hardness-assumptions.md" },
-  { "Zero-knowledge arguments" = [
-    { "Pairings and bilinear maps" = "zero-knowledge/pairings.md" },
-    { "Groth16" = "zero-knowledge/groth16.md" },
-  ] },
   { "Homomorphic encryption" = [
     { "CKKS" = "homomorphic-encryption/ckks.md" },
     { "IND-CPA-D and decryption leakage" = "homomorphic-encryption/ind-cpa-d.md" },

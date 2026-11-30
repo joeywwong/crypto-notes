@@ -345,4 +345,4 @@ $$
 
 This bounds computation error. IND-CPA instead bounds an adversary's distinguishing advantage when it sees ciphertexts and public material. Releasing decoded results exposes another interface: if $y$ is known and $\widetilde y=y+\eta$ is disclosed, then $\eta=\widetilde y-y$ becomes observable.
 
-The [IND-CPA-D note](ind-cpa-d.md) explains that additional security question. The [foundations note](../foundations/security.md) separates assumptions, security experiments, reductions, and correctness arguments. The original CKKS paper gives construction and error analyses; it should not be treated as a standalone, complete worked IND-CPA-to-RLWE reduction for every modern CKKS implementation.
+The [IND-CPA-D note](ind-cpa-d.md) explains that additional security question. The original CKKS paper gives construction and error analyses; it should not be treated as a standalone, complete worked IND-CPA-to-RLWE reduction for every modern CKKS implementation.

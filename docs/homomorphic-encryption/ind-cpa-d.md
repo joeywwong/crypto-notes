@@ -36,7 +36,7 @@ Li and Micciancio demonstrated practical passive key-recovery attacks using appr
 
 ## The restricted decryption interface
 
-The conceptual two-world picture extends the [IND-CPA experiment](../foundations/security.md#the-ind-cpa-experiment):
+The conceptual two-world picture extends the IND-CPA experiment:
 
 1. Encryption queries introduce paired plaintexts for worlds $b=0$ and $b=1$; the experiment returns the ciphertext for the selected world.
 2. Homomorphic evaluation produces ciphertexts from previously registered ciphertexts, tracking the corresponding ideal plaintext computation in both worlds.
@@ -121,4 +121,4 @@ For example, if each next response has conditional distance at most $\delta$ und
 
 IND-CPA-D is a security target for a particular interface. It does not automatically establish a whole protocol's simulation security, authorize arbitrary decryption queries, or cover every observable abort and validity check. Those interfaces require their own analysis.
 
-The [CKKS note](ckks.md) develops the encryption and evaluation algorithms behind these observations. Read it together with [Security definitions and reductions](../foundations/security.md) to distinguish the numerical properties of the construction from the information protected by a security theorem.
+The [CKKS note](ckks.md) develops the encryption and evaluation algorithms behind these observations. When reading it, distinguish the numerical properties of the construction from the information protected by a security theorem.
