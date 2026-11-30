@@ -1,5 +1,6 @@
 [project]
 site_name = "Cryptography Notes"
+site_url = "https://joeywwong.github.io/crypto-notes/"
 site_description = "Bilinear pairings, Groth16, and the security of approximate homomorphic encryption."
 exclude_docs = "/homomorphic-encryption/research.md"
 nav = [
@@ -24,6 +25,7 @@ extra_javascript = [
 ]
 
 [project.theme]
+variant = "modern"
 language = "en"
 features = [
   "content.code.copy",
@@ -55,6 +57,7 @@ toggle.icon = "lucide/sun"
 toggle.name = "Switch to light mode"
 
 [project.markdown_extensions]
+academic = {}
 admonition = {}
 attr_list = {}
 footnotes = {}

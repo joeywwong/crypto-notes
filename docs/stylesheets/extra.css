@@ -25,3 +25,83 @@
 .md-typeset table:not([class]) {
   font-size: 0.75rem;
 }
+
+.md-typeset .academic-block {
+  margin-block: 1.35em;
+}
+
+.md-typeset .academic-block[id],
+.md-typeset .csl-entry,
+.md-typeset mjx-container [id^="mjx-eqn"] {
+  scroll-margin-top: 4rem;
+}
+
+.md-typeset .academic-heading {
+  font-weight: 700;
+}
+
+.md-typeset .academic-proof {
+  display: flow-root;
+}
+
+.md-typeset .academic-proof .academic-heading {
+  font-style: italic;
+}
+
+.md-typeset .academic-qed {
+  float: inline-end;
+  margin-inline-start: 0.5em;
+}
+
+.md-typeset .academic-figure {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.md-typeset .academic-figure > figcaption,
+.md-typeset .academic-table caption {
+  font-style: normal;
+  line-height: 1.5;
+  margin: 0;
+  padding: 0.5em 0;
+  text-align: center;
+}
+
+.md-typeset .academic-table table:not([class]) {
+  display: table;
+}
+
+.md-typeset .academic-table {
+  container-type: inline-size;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.md-typeset .academic-table caption {
+  caption-side: top;
+}
+
+.md-typeset .academic-table caption > span {
+  display: block;
+  max-inline-size: 100cqi;
+  position: sticky;
+  inset-inline-start: 0;
+}
+
+.md-typeset .references {
+  font-size: 0.95em;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .csl-entry {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 0.75em;
+  margin-block: 0.65em;
+}
+
+.md-typeset .csl-left-margin {
+  min-inline-size: 5.5em;
+  white-space: nowrap;
+}

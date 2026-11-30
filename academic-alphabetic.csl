@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text" default-locale="en-US">
+  <info>
+    <title>Cryptography Lab Alphabetic</title>
+    <id>urn:crypto-notes:academic-alphabetic</id>
+    <category citation-format="label"/>
+    <updated>2026-11-30T00:00:00Z</updated>
+  </info>
+  <locale xml:lang="en">
+    <style-options punctuation-in-quote="false"/>
+  </locale>
+  <macro name="author">
+    <names variable="author">
+      <name and="text" delimiter-precedes-last="contextual" initialize="false"/>
+      <substitute><names variable="editor"/></substitute>
+    </names>
+  </macro>
+  <macro name="year">
+    <date variable="issued"><date-part name="year"/></date>
+  </macro>
+  <macro name="sort-year">
+    <choose>
+      <if variable="issued"><text macro="year"/></if>
+      <else><text value="9999"/></else>
+    </choose>
+  </macro>
+  <macro name="pages">
+    <group delimiter=" ">
+      <label variable="page" form="short"/>
+      <text variable="page"/>
+    </group>
+  </macro>
+  <macro name="publisher">
+    <group delimiter=": ">
+      <text variable="publisher-place"/>
+      <text variable="publisher"/>
+    </group>
+  </macro>
+  <macro name="publication">
+    <choose>
+      <if type="article-journal article-magazine article-newspaper" match="any">
+        <group delimiter=". ">
+          <text variable="title" quotes="true"/>
+          <group delimiter=", ">
+            <group delimiter=" ">
+              <text variable="container-title" prefix="In: " font-style="italic"/>
+              <group delimiter="."><text variable="volume"/><text variable="issue"/></group>
+              <text macro="year" prefix="(" suffix=")"/>
+            </group>
+            <text macro="pages"/>
+          </group>
+        </group>
+      </if>
+      <else-if variable="container-title">
+        <group delimiter=". ">
+          <text variable="title" quotes="true"/>
+          <text variable="container-title" prefix="In: " font-style="italic"/>
+          <names variable="editor" prefix="Ed. by ">
+            <name and="text" initialize="false"/>
+          </names>
+          <group delimiter=", ">
+            <text macro="publisher"/>
+            <text macro="year"/>
+            <text macro="pages"/>
+          </group>
+        </group>
+      </else-if>
+      <else>
+        <group delimiter=". ">
+          <text variable="title" font-style="italic"/>
+          <group delimiter=" "><text variable="genre"/><text variable="number"/></group>
+          <group delimiter=", "><text macro="publisher"/><text macro="year"/></group>
+        </group>
+      </else>
+    </choose>
+  </macro>
+  <citation>
+    <layout prefix="[" suffix="]" delimiter="; ">
+      <group delimiter=", ">
+        <text variable="citation-label"/>
+        <group delimiter=" ">
+          <label variable="locator" form="short"/>
+          <text variable="locator"/>
+        </group>
+      </group>
+    </layout>
+  </citation>
+  <bibliography second-field-align="flush" et-al-min="4" et-al-use-first="1">
+    <sort><key macro="sort-year"/><key variable="author"/><key variable="title"/></sort>
+    <layout suffix=".">
+      <text variable="citation-label" prefix="[" suffix="]"/>
+      <group delimiter=". ">
+        <text macro="author"/>
+        <text macro="publication"/>
+        <text variable="ISBN" prefix="ISBN: "/>
+        <text variable="note"/>
+        <text variable="DOI" prefix="doi: "/>
+        <text variable="URL" prefix="url: "/>
+      </group>
+    </layout>
+  </bibliography>
+</style>
