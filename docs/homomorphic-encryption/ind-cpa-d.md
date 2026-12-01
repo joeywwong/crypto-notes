@@ -4,121 +4,64 @@ description: The IND-CPA-D model, approximate-decryption leakage, and the scope 
 
 # IND-CPA-D and decryption leakage
 
-Ordinary IND-CPA security protects the confidentiality of ciphertexts in an experiment without decryption access. Approximate homomorphic encryption needs an additional question: what becomes visible when a legitimate computation's approximate result is released?
+Li and Micciancio introduced **IND-CPA-D**, written $\mathrm{IND\text{-}CPA}^{D}$, at EUROCRYPT 2021 [@li2021]. The superscript $D$ stands for **decryption**. The game captures what an adversary can learn by observing the decrypted results of legitimate computations on encrypted data.
 
-Li and Micciancio introduced **IND-CPA-D**, also written $\mathrm{IND\text{-}CPA}^{D}$, in [*On the Security of Homomorphic Encryption on Approximate Numbers*](https://eprint.iacr.org/2020/1533). The preprint appeared in December 2020; the paper was published at EUROCRYPT 2021. It is a later security notion, absent from the original 2017 CKKS paper.
+## Security definition
 
-## Why a small error can carry information
+The challenger fixes a hidden bit $b\in\{0,1\}$ for the whole experiment and gives the adversary the public and evaluation keys. The adversary can make multiple queries to three oracles that share a record of ciphertexts and their ideal messages [@li2021, sec. 3.1, Definition 2].
 
-If a known computation should return $y$ but the application reveals
+1. **Encryption** $\mathcal O_{\mathrm{Enc}}$ takes a pair $(m_0,m_1)$, returns an encryption of $m_b$, and records the ciphertext with both messages.
+2. **Homomorphic evaluation** $\mathcal O_{\mathrm{Eval}}$ takes a supported function $f$ and indices of recorded ciphertexts. It returns the evaluated ciphertext and records its ideal results $f(\mathbf m_0)$ and $f(\mathbf m_1)$, where $\mathbf m_0$ and $\mathbf m_1$ are the tracked inputs in each world.
+3. **Restricted decryption** $\mathcal O_{\mathrm{Dec}}$ takes the index of a recorded ciphertext. It returns the actual decryption only if the two tracked ideal messages agree. A failed check or invalid index returns $\bot$.
 
-$$
-\widetilde y=y+\eta,
-$$
-
-the observer can calculate $\eta=\widetilde y-y$. Numerical smallness does not imply statistical independence from the key.
-
-For an algebraic illustration, write a two-component ciphertext as $(c_0,c_1)$ with a raw decryption relation
-
-$$
-v=c_0+c_1s\pmod q.
-$$
-
-If the complete, exact ring element $v$ were disclosed and $c_1$ were invertible, then
-
-$$
-s=c_1^{-1}(v-c_0)\pmod q.
-$$
-
-An actual decoded CKKS result generally does **not** expose that full exact ring element. The identity illustrates why secret-dependent decryption information matters; a real key-recovery analysis must handle approximation, encoding, available slots, and the permitted observations.
-
-Li and Micciancio demonstrated practical passive key-recovery attacks using approximate outputs of legitimate computations. This does not contradict a ciphertext indistinguishability guarantee whose experiment withholds those outputs. [EUROCRYPT 2021 paper](https://link.springer.com/chapter/10.1007/978-3-030-77870-5_23).
-
-## The restricted decryption interface
-
-The conceptual two-world picture extends the IND-CPA experiment:
-
-1. Encryption queries introduce paired plaintexts for worlds $b=0$ and $b=1$; the experiment returns the ciphertext for the selected world.
-2. Homomorphic evaluation produces ciphertexts from previously registered ciphertexts, tracking the corresponding ideal plaintext computation in both worlds.
-3. Decryption-result queries are allowed on legitimate ciphertexts under the model's admissibility conditions. In particular, the ideal result must agree between the two worlds.
-
-Writing the paired input vectors as $\mathbf m_0,\mathbf m_1$, the result-equality condition has the form
+For a fresh encryption, the check is $m_0=m_1$. For an evaluated ciphertext, the check is
 
 $$
 f(\mathbf m_0)=f(\mathbf m_1).
 $$
 
-This excludes learning the challenge bit simply because the intended result differs. The question is whether **the approximate output distributions** nevertheless reveal which world was used. This is a conceptual description; the paper's §3 supplies the formal oracle bookkeeping and definition. [Li and Micciancio](https://eprint.iacr.org/2020/1533).
+Requiring identical ideal results prevents the intended plaintext from giving away $b$. The security question is whether the actual decryption responses, together with the rest of the transcript, reveal which world was used.
 
-Let $V_b$ include the public material, ciphertexts, and allowed decryption responses in world $b$. The security goal can be expressed as
+Let $V_b$ be the adversary's complete view in world $b$. The distinguishing advantage is
 
 $$
-V_0\approx_c V_1,
-\qquad
-\operatorname{Adv}^{D}(\mathcal A)
-=\left|\Pr[\mathcal A(V_1)=1]-\Pr[\mathcal A(V_0)=1]\right|.
+\operatorname{Adv}^{\mathrm{IND\text{-}CPA}^{D}}(\mathcal A)
+=\left|\Pr[\mathcal A(V_0)=1]-\Pr[\mathcal A(V_1)=1]\right|.
 $$
 
-Even when the ideal output is the same value $y$, the released result may have the form $y+\eta_b$. Equality of $y$ does not imply equality, or indistinguishability, of the error distributions $\eta_0$ and $\eta_1$. The security experiment must cover the entire permitted transcript rather than just its intended plaintext outputs.
+The scheme is secure if this advantage is negligible in the security parameter $\lambda$ for every probabilistic polynomial-time adversary $\mathcal A$.
 
-Legitimacy is essential: the experiment does not provide decryption of arbitrary attacker-crafted ciphertexts. The authors explicitly distinguish this interface from chosen-ciphertext decryption access. [Published paper, note 2](https://link.springer.com/chapter/10.1007/978-3-030-77870-5_23#Fn2).
+## Comparison with IND-CPA and IND-CCA
 
-## Comparing observation models
-
-| Model | What the adversary can observe or request | Main restriction |
+| Security notion | Decryption oracle | Permitted decryption queries |
 | --- | --- | --- |
-| IND-CPA | Challenge ciphertexts and public computations | No decryption oracle |
-| IND-CPA-D | Approximate results of tracked legitimate ciphertexts | Admissible queries and matching ideal outputs |
-| IND-CCA2 | Decryption of adversarially selected ciphertexts | The challenge ciphertext itself cannot be queried |
-| Deployment reaction model | An application's accept/reject behavior after decryption | Defined by the deployment, not by a universal oracle |
+| IND-CPA | None | None |
+| IND-CPA-D | Restricted | Tracked encryptions and evaluations whose ideal results agree in both worlds |
+| IND-CCA1 | Chosen ciphertext | Adversary-selected ciphertexts before the challenge |
+| IND-CCA2 | Chosen ciphertext | Adversary-selected ciphertexts before and after the challenge, excluding the challenge ciphertext itself |
 
-The amount of information in a response is only one dimension. Which ciphertexts may be submitted, query ordering, query count, and adaptivity also matter. A one-bit response on malicious ciphertexts need not be covered by a theorem about richer responses on legitimate ciphertexts.
+IND-CPA-D implies IND-CPA and can be strictly stronger for approximate homomorphic encryption. Its decryption oracle models the release of results from legitimate computations. IND-CCA oracles let the adversary submit ciphertexts directly, subject to the rules in the table.
 
-## Countermeasures and their proof conditions
+## IND-CPA-D security of CKKS
 
-[Li, Micciancio, Schultz, and Sorrell, CRYPTO 2022](https://eprint.iacr.org/2022/816) give a differential-privacy-based transformation targeting IND-CPA-D security. It post-processes decryption output with appropriately calibrated noise, using worst-case computation-error bounds. They also show why adapting the noise merely to the error actually present in a particular ciphertext can be insecure.
-
-At the output level, the idea is
+In [CKKS](ckks.md), decryption and decoding at scale $\Delta$ give an approximation $\widetilde{\mathbf z}$ of the intended result $\mathbf z$.
 
 $$
-\widehat y=f(x)+\eta+\nu,
+\widetilde{\mathbf z}
+=\operatorname{Decode}_{\Delta}(\operatorname{Dec}_s(c))
+=\mathbf z+\boldsymbol\eta.
 $$
 
-where $\nu$ is additional protective noise. The security argument concerns the **distribution** of released outputs and the allowed observations, not just whether $\nu$ is usually larger than $\eta$.
+If the intended result is known, the difference $\boldsymbol\eta=\widetilde{\mathbf z}-\mathbf z$ exposes the approximation error. That error can carry information about the secret key. Li and Micciancio demonstrated passive key recovery from approximate decryption results in unmodified CKKS [@li2021].
 
-Parameters must match the theorem's error bounds, failure probabilities, and query budget. Additional noise also reduces useful numerical precision. A heuristic noise estimate adequate for predicting ordinary computation error need not provide the bound required for a confidentiality theorem.
+## Noise flooding
 
-The [2024 USENIX Security attacks](https://www.usenix.org/conference/usenixsecurity24/presentation/guo-qian) specifically analyze weaknesses in countermeasures based on non-worst-case noise estimation. This does not refute a theorem whose worst-case requirements were not met.
-
-### A scalar calculation for output noise
-
-A simple Gaussian calculation illustrates what calibrated noise can accomplish. Fix two scalar errors $\eta_0,\eta_1$ for the same intended output $y$, and release
+Noise flooding adds fresh protective noise $\boldsymbol\nu$ before releasing the decryption output. At the level of decoded values, the released result has the form
 
 $$
-Y_b=y+\eta_b+\nu,\qquad \nu\sim\mathcal N(0,\tau^2).
+\widehat{\mathbf z}=\mathbf z+\boldsymbol\eta+\boldsymbol\nu.
 $$
 
-The total variation distance between these equal-variance Gaussian distributions is
+Li et al. proved IND-CPA-D security for a modified CKKS decryption procedure using Gaussian noise calibrated to a worst-case bound on computation error. Their concrete bounds also account for the number of decryption queries. The added noise reduces numerical precision [@li2022, sec. 4].
 
-$$
-\operatorname{TV}(Y_0,Y_1)
-=2\Phi\!\left(\frac{|\eta_0-\eta_1|}{2\tau}\right)-1
-\leq\frac{|\eta_0-\eta_1|}{\sqrt{2\pi}\,\tau},
-$$
-
-where $\Phi$ is the standard normal cumulative distribution function. The inequality follows by integrating its density, whose maximum is $1/\sqrt{2\pi}$. If both errors satisfy $|\eta_b|\leq E$, then
-
-$$
-\operatorname{TV}(Y_0,Y_1)
-\leq\min\!\left\{1,\frac{2E}{\sqrt{2\pi}\,\tau}\right\}.
-$$
-
-This is a fixed-center, one-dimensional illustration rather than a full CKKS security proof. A theorem for actual releases must handle vectors, random errors, public-key information, adaptive queries, finite-precision output, and exceptional events.
-
-For example, if each next response has conditional distance at most $\delta$ under every compatible prior transcript, a $q$-step hybrid argument gives a transcript-distance bound of $q\delta$. A useful single-response bound therefore does not automatically justify unlimited observations under one key. The [CRYPTO 2022 analysis](https://eprint.iacr.org/2022/816) supplies scheme-specific proof conditions beyond this elementary calculation.
-
-## What remains outside the guarantee
-
-IND-CPA-D is a security target for a particular interface. It does not automatically establish a whole protocol's simulation security, authorize arbitrary decryption queries, or cover every observable abort and validity check. Those interfaces require their own analysis.
-
-The [CKKS note](ckks.md) develops the encryption and evaluation algorithms behind these observations. When reading it, distinguish the numerical properties of the construction from the information protected by a security theorem.
+## References
