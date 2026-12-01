@@ -11,7 +11,7 @@ exclude_docs = """
 nav = [
   { "Overview" = "index.md" },
   { "Hardness Assumptions" = "hardness-assumptions.md" },
-  { "Homomorphic encryption" = [
+  { "Homomorphic Encryption" = [
     { "CKKS" = "homomorphic-encryption/ckks.md" },
     { "IND-CPA-D and decryption leakage" = "homomorphic-encryption/ind-cpa-d.md" },
   ] },

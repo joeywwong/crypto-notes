@@ -15,7 +15,7 @@ $$
 
 where $\mathbf c$ encrypts an encoding of $\mathbf z$ and $\boldsymbol\eta$ is the accumulated approximation error. Precision, multiplicative depth, and ciphertext security must be analyzed together.
 
-The presentation below uses a power-of-two cyclotomic ring and a two-component RLWE encryption scheme. It describes the algebra of CKKS; the gadget decomposition used for relinearization is an explanatory variant. RNS implementations use optimized modulus chains and key-switching algorithms. The starting references are [CKKS](https://eprint.iacr.org/2016/421) and its [full RNS variant](https://eprint.iacr.org/2018/931).
+The presentation below uses a power-of-two cyclotomic ring and a two-component RLWE encryption scheme. It describes the algebra of CKKS; the gadget decomposition used for relinearization is an explanatory variant. RNS implementations use optimized modulus chains and key-switching algorithms. The starting references are the original CKKS paper [@cheon2017] and its full RNS variant [@cheon2019rns].
 
 ## Rings, moduli, and notation
 
@@ -44,7 +44,7 @@ At level $\ell$, a ciphertext lies in $R_{Q_\ell}^2$. Its **scale** $\Delta$ des
 | $e,e_0,e_1$ | Error polynomials sampled from specified distributions |
 | $[a]_Q$ | Coefficientwise centered representative modulo $Q$ |
 
-RNS represents a polynomial modulo $Q_\ell$ through its residues modulo the $q_j$. For NTT-friendly primes, polynomial multiplication can be performed efficiently in each residue ring. These representation choices do not change the plaintext-slot meaning of the ciphertext. [Full RNS CKKS](https://eprint.iacr.org/2018/931).
+RNS represents a polynomial modulo $Q_\ell$ through its residues modulo the $q_j$. For NTT-friendly primes, polynomial multiplication can be performed efficiently in each residue ring. These representation choices do not change the plaintext-slot meaning of the ciphertext [@cheon2019rns].
 
 ## RLWE: noisy equations with ring structure
 
@@ -78,7 +78,7 @@ where the experiment also samples $s$ from the specified secret distribution.
 
 Without error, any sample with invertible $a$ reveals $s=a^{-1}b$. With error, this calculation gives $s+a^{-1}e$ modulo $Q$; multiplication by $a^{-1}$ does not generally preserve the smallness of $e$. The problem becomes a structured noisy linear system rather than ordinary exact linear algebra.
 
-The ring structure supplies efficiency, but it is also part of the assumption. The foundational RLWE reductions concern precisely defined number fields, error distributions, and parameter regimes. The coefficient-ring notation here is a convenient presentation for power-of-two cyclotomics, not a statement that all small-secret distributions inherit every reduction unchanged. [Lyubashevsky, Peikert, and Regev](https://eprint.iacr.org/2012/230).
+The ring structure supplies efficiency, but it is also part of the assumption. The foundational RLWE reductions concern precisely defined number fields, error distributions, and parameter regimes [@lyubashevsky2013rings]. The coefficient-ring notation here is a convenient presentation for power-of-two cyclotomics, not a statement that all small-secret distributions inherit every reduction unchanged.
 
 Concrete security depends on the full parameter set, including the largest moduli exposed by evaluation keys. Increasing $Q$ at fixed $N$ to support more computation can reduce the estimated cost of lattice attacks. Small or sparse secret choices also require their own parameter analysis.
 
@@ -279,30 +279,227 @@ Ciphertext addition requires compatible moduli and numerical scales. Merely assi
 
 ## Rotations and packed linear algebra
 
-For odd $k$, the Galois automorphism
+### Homomorphic rotations
+
+A homomorphic rotation cyclically shifts the values packed into a ciphertext. Let $c$ be a ciphertext encrypting a vector
 
 $$
-\kappa_k:a(X)\longmapsto a(X^k)\pmod{X^N+1}
+\mathbf z=(z_0,z_1,\ldots,z_{S-1}).
 $$
 
-permutes embedding coordinates. Applying it to a ciphertext changes the effective secret from $s$ to $\kappa_k(s)$. A rotation key switches the result back to $s$; suitable automorphisms implement cyclic slot rotations under the chosen slot ordering. Conjugation is another such operation.
+A left rotation by $r$ slots, denoted by $\operatorname{Rot}_r(c)$, produces a ciphertext encrypting
 
-For a public weight vector $\mathbf w$, encrypting $\mathbf z$ permits a packed dot product. First multiply by an encoded plaintext $\mathbf w$, obtaining an encryption of $\mathbf z\odot\mathbf w$. For $S=2^k$ slots, accumulate
+$$
+\operatorname{rot}_r(\mathbf z)
+=(z_r,\ldots,z_{S-1},z_0,\ldots,z_{r-1}).
+$$
+
+For example,
+
+$$
+(1,2,3,4)
+\xrightarrow{\operatorname{rot}_1}
+(2,3,4,1).
+$$
+
+In CKKS, slot rotations are realized through Galois automorphisms. For odd $k$, the automorphism
+
+$$
+\kappa_k:a(X)\longmapsto a(X^k)
+\pmod{X^N+1}
+$$
+
+permutes the embedding coordinates. Suitable choices of $k$ implement cyclic slot rotations under the chosen slot ordering.
+
+Applying the automorphism to a ciphertext $c=(c_0,c_1)$ produces
+
+$$
+c'=(\kappa_k(c_0),\kappa_k(c_1)),
+$$
+
+which decrypts under the transformed secret key $\kappa_k(s)$. A rotation key is used to switch the ciphertext back to the original secret key $s$.
+
+While homomorphic addition and multiplication operate slotwise, rotations enable computations across different slots.
+
+### Slot summation
+
+Given a ciphertext $c$ encrypting a vector
+
+$$
+\mathbf z=(z_0,z_1,\ldots,z_{S-1}),
+$$
+
+the objective is to homomorphically compute the sum
+
+$$
+y=\sum_{i=0}^{S-1}z_i.
+$$
+
+Since homomorphic addition operates slotwise, rotations are required to accumulate values from different slots.
+
+#### Naive slot summation
+
+A straightforward approach is to rotate the original ciphertext by every possible nonzero offset and add the resulting ciphertexts
+
+$$
+c_{\mathrm{sum}}
+=\sum_{i=0}^{S-1}\operatorname{Rot}_i(c),
+$$
+
+where $\operatorname{Rot}_0(c)=c$.
+
+For example, consider a ciphertext with four slots containing $(z_0,z_1,z_2,z_3)$. Ignoring CKKS approximation errors, the computation at the slot level is
+
+$$
+\begin{aligned}
+&\phantom{+}(z_0,z_1,z_2,z_3)\\
+&+(z_1,z_2,z_3,z_0)\\
+&+(z_2,z_3,z_0,z_1)\\
+&+(z_3,z_0,z_1,z_2)\\
+&=(y,y,y,y),
+\end{aligned}
+$$
+
+where
+
+$$
+y=z_0+z_1+z_2+z_3.
+$$
+
+For $S$ slots, the naive approach requires $S-1$ rotations and $S-1$ additions, for a total operation count of
+
+$$
+\Theta(S).
+$$
+
+#### Logarithmic slot summation
+
+The number of homomorphic operations can be reduced by exploiting Single Instruction, Multiple Data (SIMD) packing and reusing intermediate partial sums. This approach is based on repeated doubling [@halevi2014, sec. 4.1].
+
+For $S=2^k$ slots, let $h_0=c$. The summation is computed recursively as
+
+$$
+h_{j+1}
+=h_j+\operatorname{Rot}_{2^j}(h_j),
+\qquad 0\leq j<k.
+$$
+
+After each iteration, the number of original values accumulated in each slot doubles.
+
+More precisely, the $i$\-th slot of $h_j$ approximates
+
+$$
+\sum_{t=0}^{2^j-1}z_{(i+t)\bmod S}.
+$$
+
+After $k=\log_2 S$ iterations, every slot contains an approximation of the sum of all original values.
+
+For the four-slot example, the first iteration rotates the original ciphertext by one slot and performs a slotwise addition
+
+$$
+\begin{aligned}
+h_1&=h_0+\operatorname{Rot}_1(h_0).
+\end{aligned}
+$$
+
+At the slot level,
+
+$$
+\begin{aligned}
+&\phantom{+}(z_0,z_1,z_2,z_3)\\
+&+(z_1,z_2,z_3,z_0)\\
+&=(z_0+z_1,z_1+z_2,z_2+z_3,z_3+z_0).
+\end{aligned}
+$$
+
+The second iteration rotates the intermediate ciphertext by two slots
+
+$$
+h_2=h_1+\operatorname{Rot}_2(h_1).
+$$
+
+Thus,
+
+$$
+\begin{aligned}
+&\phantom{+}(z_0+z_1,z_1+z_2,z_2+z_3,z_3+z_0)\\
+&+(z_2+z_3,z_3+z_0,z_0+z_1,z_1+z_2)\\
+&=(y,y,y,y).
+\end{aligned}
+$$
+
+The logarithmic approach requires only $\log_2 S$ rotations and $\log_2 S$ additions. Therefore, the number of homomorphic operations is reduced from $\Theta(S)$ to
+
+$$
+\Theta(\log S).
+$$
+
+#### Computational complexity
+
+Let $T_{\mathrm{add}}$ and $T_{\mathrm{rot}}$ denote the execution time of a ciphertext addition and rotation, respectively.
+
+Assuming sequential execution, uniform operation costs, and the availability of rotation keys for the required offsets, the execution times of the naive and logarithmic approaches can be expressed as
+
+$$
+T_{\mathrm{naive}}
+=(S-1)(T_{\mathrm{add}}+T_{\mathrm{rot}})
+$$
+
+and
+
+$$
+T_{\mathrm{log}}
+=\log_2 S\,(T_{\mathrm{add}}+T_{\mathrm{rot}}).
+$$
+
+Under this model, the theoretical speedup is
+
+$$
+\frac{T_{\mathrm{naive}}}{T_{\mathrm{log}}}
+=\frac{S-1}{\log_2 S}.
+$$
+
+| Property | Naive | Logarithmic |
+|--------|--------|--------|
+| Rotations | $S-1$ | $\log_2 S$ |
+| Additions | $S-1$ | $\log_2 S$ |
+| Multiplications | 0 | 0 |
+| Multiplicative depth | 0 | 0 |
+| Operation complexity | $\Theta(S)$ | $\Theta(\log S)$ |
+
+For example, with $S=4096$ slots, the naive approach requires 4095 rotations and 4095 additions, whereas the logarithmic approach requires only 12 rotations and 12 additions.
+
+The complexity above counts ciphertext-level operations. The actual execution time of each operation depends on the ring dimension, ciphertext modulus and implementation. Rotations are generally more expensive than additions due to key switching.
+
+Neither approach requires multiplication or rescaling, although additions and rotations introduce or propagate approximation errors.
+
+### Packed dot products
+
+For a ciphertext $c$ encrypting a vector $\mathbf z$ and a public weight vector $\mathbf w$, a packed dot product can be computed using SIMD multiplication followed by slot summation.
+
+First, compute
 
 $$
 h_0=\operatorname{MulPlain}
-\bigl(c,\operatorname{Encode}_{\Delta_w}(\mathbf w)\bigr),\qquad
-h_{j+1}=h_j+\operatorname{Rot}_{2^j}(h_j),
-\quad 0\leq j<k.
+\bigl(c,\operatorname{Encode}_{\Delta_w}(\mathbf w)\bigr),
 $$
 
-Here $c$ encrypts $\mathbf z$, and $h_0$ is the result of plaintext multiplication, with its scale managed appropriately. Each slot of $h_k$ approximates $\sum_{i=0}^{S-1}z_iw_i$. Shorter vectors can be zero-padded. This uses $\log_2 S$ rotation-and-add stages. Public plaintext weights do not require ciphertext-ciphertext relinearization; encrypted weights do.
+which encrypts the elementwise product $\mathbf z\odot\mathbf w$.
+
+Applying the logarithmic slot summation algorithm to $h_0$ produces a ciphertext in which each slot approximates the dot product
+
+$$
+\mathbf z^\top\mathbf w
+=\sum_{i=0}^{S-1}z_iw_i.
+$$
+
+Shorter vectors can be zero-padded. The scale of the product must be managed appropriately. Ciphertext-plaintext multiplication does not require relinearization.
 
 ## Advanced homomorphic operations
 
 Polynomial approximation extends CKKS to nonpolynomial functions. For example, a polynomial can approximate a sigmoid over a bounded interval. Approximate comparison can be implemented by evaluating a polynomial approximation to the sign of the difference between two values. The comparison is less reliable when the values are close together.
 
-One approach computes ranks by comparing all pairs of values on packed CKKS ciphertexts. It then uses those ranks to extract order statistics such as the median and to sort the encrypted values. It achieves a comparison depth of at most two, independent of the input length. [Efficient Ranking, Order Statistics, and Sorting under CKKS](https://www.usenix.org/conference/usenixsecurity25/presentation/mazzone). Earlier sorting methods have depths that grow with the input length $N$, with $O(k\log_k^2 N)$ for a $k$-way CKKS sorting network and $O(\log_2^2 N)$ for bitonic sorting with CKKS-to-FHEW scheme switching. [Efficient Sorting with a $k$-Way Sorting Network](https://eprint.iacr.org/2021/551) and [PEGASUS](https://eprint.iacr.org/2020/1606).
+One approach computes ranks by comparing all pairs of values on packed CKKS ciphertexts. It then uses those ranks to extract order statistics such as the median and to sort the encrypted values. It achieves a comparison depth of at most two, independent of the input length [@mazzone2025]. Earlier sorting methods have depths that grow with the input length $n$, with $O(k\log_k^2 n)$ for a $k$-way CKKS sorting network [@hong2021] and $O(\log_2^2 n)$ for bitonic sorting with CKKS-to-FHEW scheme switching [@lu2021pegasus].
 
 ## Example: encrypted linear-model inference
 
@@ -332,13 +529,13 @@ $$
 \leq\epsilon_{\mathrm{poly}}+\epsilon_{\mathrm{HE}}.
 $$
 
-The second term includes input encoding, encryption, intermediate arithmetic, and scale-management error relative to the intended polynomial computation. Increasing polynomial degree can reduce approximation error while increasing multiplicative depth and CKKS error. The [OpenFHE examples](https://openfhe-development.readthedocs.io/en/latest/sphinx_rsts/intro/quickstart.html) illustrate packed arithmetic, rotations, and polynomial evaluation.
+The second term includes input encoding, encryption, intermediate arithmetic, and scale-management error relative to the intended polynomial computation. Increasing polynomial degree can reduce approximation error while increasing multiplicative depth and CKKS error. The OpenFHE examples illustrate packed arithmetic, rotations, and polynomial evaluation [@openfheexamples].
 
 ## Leveled evaluation and bootstrapping
 
 A leveled parameter set supplies enough modulus for a planned arithmetic circuit. Repeated rescaling consumes the modulus chain. Multiplicative depth, intermediate magnitudes, desired output precision, and evaluation-key costs determine how much headroom is needed.
 
-Bootstrapping refreshes a low-level ciphertext so further evaluation is possible. Approximate CKKS bootstrapping includes linear transforms between coefficient and slot representations and an approximate modular-reduction step. It introduces its own error and computational cost; it does not recover digits already lost. This extends the leveled scheme toward fully homomorphic evaluation. [Bootstrapping for Approximate Homomorphic Encryption](https://eprint.iacr.org/2018/153).
+Bootstrapping refreshes a low-level ciphertext so further evaluation is possible. Approximate CKKS bootstrapping includes linear transforms between coefficient and slot representations and an approximate modular-reduction step. It introduces its own error and computational cost; it does not recover digits already lost. This extends the leveled scheme toward fully homomorphic evaluation [@cheon2018bootstrapping].
 
 ## Correctness and confidentiality
 
@@ -351,4 +548,6 @@ $$
 
 This bounds computation error. IND-CPA instead bounds an adversary's distinguishing advantage when it sees ciphertexts and public material. Releasing decoded results exposes another interface: if $y$ is known and $\widetilde y=y+\eta$ is disclosed, then $\eta=\widetilde y-y$ becomes observable.
 
-The [IND-CPA-D note](ind-cpa-d.md) explains that additional security question. The original CKKS paper gives construction and error analyses; it should not be treated as a standalone, complete worked IND-CPA-to-RLWE reduction for every modern CKKS implementation.
+The [IND-CPA-D note](ind-cpa-d.md) explains that additional security question. The original CKKS paper [@cheon2017] gives construction and error analyses; it should not be treated as a standalone, complete worked IND-CPA-to-RLWE reduction for every modern CKKS implementation.
+
+## References
