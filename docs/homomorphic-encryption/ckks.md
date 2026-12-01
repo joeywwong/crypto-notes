@@ -22,18 +22,18 @@ The presentation below uses a power-of-two cyclotomic ring and a two-component R
 For a power-of-two $N$, define
 
 $$
-R=\mathbb Z[X]/(X^N+1),\qquad
-R_Q=R/QR.
+\mathcal R=\mathbb Z[X]/(X^N+1),\qquad
+\mathcal R_Q=\mathcal R/Q\mathcal R.
 $$
 
-The relation $X^N=-1$ makes multiplication a negacyclic polynomial convolution. An element of $R_Q$ is represented by $N$ coefficients modulo $Q$. A modulus chain takes the form
+The relation $X^N=-1$ makes multiplication a negacyclic polynomial convolution. An element of $\mathcal R_Q$ is represented by $N$ coefficients modulo $Q$. A modulus chain takes the form
 
 $$
 Q_\ell=\prod_{j=0}^{\ell}q_j,
 \qquad Q_\ell=q_\ell Q_{\ell-1}.
 $$
 
-At level $\ell$, a ciphertext lies in $R_{Q_\ell}^2$. Its **scale** $\Delta$ describes the relation between an encoded polynomial and the numerical values in its slots. Level and scale are different pieces of information.
+At level $\ell$, a ciphertext lies in $\mathcal R_{Q_\ell}^2$. Its **scale** $\Delta$ describes the relation between an encoded polynomial and the numerical values in its slots. Level and scale are different pieces of information.
 
 | Symbol | Meaning |
 | --- | --- |
@@ -48,10 +48,10 @@ RNS represents a polynomial modulo $Q_\ell$ through its residues modulo the $q_j
 
 ## RLWE: noisy equations with ring structure
 
-For a fixed secret $s$, a coefficient-ring RLWE sample has the form
+CKKS uses the [non-dual RLWE formulation](../hardness-assumptions.md#dual-and-non-dual-rlwe-formulations), with secret and error distributions chosen for the construction. For a fixed secret $s\in\mathcal R_Q$, a sample has the form
 
 $$
-a\leftarrow R_Q,\qquad e\leftarrow\chi,\qquad
+a\overset{\$}{\leftarrow}\mathcal R_Q,\qquad e\leftarrow\chi,\qquad
 (a,b)=(a,as+e)\pmod Q.
 $$
 
@@ -66,7 +66,7 @@ $$
 \end{aligned}
 $$
 
-with uniform $a_i,v_i\in R_Q$. A decisional advantage is
+with uniform $a_i,v_i\in\mathcal R_Q$. A decisional advantage is
 
 $$
 \operatorname{Adv}^{\mathrm{RLWE}}(\mathcal D)
@@ -84,10 +84,10 @@ Concrete security depends on the full parameter set, including the largest modul
 
 ## Encoding vectors through the canonical embedding
 
-Let $\zeta=\exp(\pi i/N)$. The roots of $X^N+1$ are $\zeta^{2j+1}$ for $0\leq j<N$. The canonical embedding evaluates a polynomial at these roots:
+Let $\zeta=\zeta_{2N}=\exp(\pi i/N)$. The roots of $X^N+1$ are $\zeta^{2j+1}$ for $0\leq j<N$. The canonical embedding evaluates a polynomial at these roots:
 
 $$
-\sigma(a)=\bigl(a(\zeta^{2j+1})\bigr)_{j=0}^{N-1}.
+CE(a)=\bigl(a(\zeta^{2j+1})\bigr)_{j=0}^{N-1}.
 $$
 
 For a real-coefficient polynomial, conjugate roots yield conjugate values. Only $S=N/2$ complex coordinates are independent. Let $\pi$ select one coordinate from each conjugate pair, and let $\pi^{-1}$ fill in the conjugates.
@@ -96,20 +96,20 @@ For $\mathbf z\in\mathbb C^S$, encoding at scale $\Delta$ can be written as
 
 $$
 m=\operatorname{Encode}_{\Delta}(\mathbf z)
-=\left\lfloor\Delta\,\sigma^{-1}(\pi^{-1}(\mathbf z))\right\rceil_R,
+=\left\lfloor\Delta\,CE^{-1}(\pi^{-1}(\mathbf z))\right\rceil_{\mathcal R},
 $$
 
-where the inverse embedding is taken over real-coefficient polynomials and $\lfloor\cdot\rceil_R$ rounds coefficients to integers. Decoding is
+where the inverse embedding is taken over real-coefficient polynomials and $\lfloor\cdot\rceil_{\mathcal R}$ rounds coefficients to integers. Decoding is
 
 $$
-\operatorname{Decode}_{\Delta}(m)=\Delta^{-1}\pi(\sigma(m)).
+\operatorname{Decode}_{\Delta}(m)=\Delta^{-1}\pi(CE(m)).
 $$
 
 Evaluation preserves addition and multiplication:
 
 $$
-\sigma(a+b)=\sigma(a)+\sigma(b),\qquad
-\sigma(ab)=\sigma(a)\odot\sigma(b).
+CE(a+b)=CE(a)+CE(b),\qquad
+CE(ab)=CE(a)\odot CE(b).
 $$
 
 Here $\odot$ denotes componentwise multiplication. This is why one polynomial ciphertext supports SIMD arithmetic on many slots. The exact embedding is a ring homomorphism; integer rounding makes the numerical encoding approximate.
@@ -131,7 +131,7 @@ This bound follows directly from the triangle inequality at roots of unit magnit
 
 ## Key generation, encryption, and decryption
 
-Sample a small secret $s$, a uniform $a\in R_{Q_L}$, and an error $e\leftarrow\chi$. Set
+Sample a small secret $s$, a uniform $a\in\mathcal R_{Q_L}$, and an error $e\leftarrow\chi$. Set
 
 $$
 sk=s,\qquad pk=(b,a),\qquad b=-as+e\pmod{Q_L}.
