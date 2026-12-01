@@ -2,7 +2,7 @@
 description: How hardness assumptions, security games, reductions, and correctness arguments fit together.
 ---
 
-# Security game, reduction
+# Security Games and Reductions
 
 ## Four different kinds of statement
 
