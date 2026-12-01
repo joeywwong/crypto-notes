@@ -4,7 +4,7 @@ description: The CKKS scheme from RLWE and canonical embedding to encryption, re
 
 # CKKS
 
-CKKS supports arithmetic on encrypted vectors of approximate real or complex numbers. The decryptor holds a secret key, while an evaluator uses public evaluation material to compute additions, multiplications, and slot permutations. For an admissible computation $f$, the goal is
+CKKS supports approximate arithmetic on encrypted vectors of real or complex numbers. For packed real-valued data, three fundamental ciphertext operations are slotwise addition, slotwise multiplication, and cyclic slot rotation. The decryptor holds a secret key, while an evaluator uses public evaluation material to perform these operations. For an admissible computation $f$, the goal is
 
 $$
 \operatorname{Decode}_{\Delta_{\mathrm{out}}}
@@ -297,6 +297,12 @@ h_{j+1}=h_j+\operatorname{Rot}_{2^j}(h_j),
 $$
 
 Here $c$ encrypts $\mathbf z$, and $h_0$ is the result of plaintext multiplication, with its scale managed appropriately. Each slot of $h_k$ approximates $\sum_{i=0}^{S-1}z_iw_i$. Shorter vectors can be zero-padded. This uses $\log_2 S$ rotation-and-add stages. Public plaintext weights do not require ciphertext-ciphertext relinearization; encrypted weights do.
+
+## Advanced homomorphic operations
+
+Polynomial approximation extends CKKS to nonpolynomial functions. For example, a polynomial can approximate a sigmoid over a bounded interval. Approximate comparison can be implemented by evaluating a polynomial approximation to the sign of the difference between two values. The comparison is less reliable when the values are close together.
+
+One approach computes ranks by comparing all pairs of values on packed CKKS ciphertexts. It then uses those ranks to extract order statistics such as the median and to sort the encrypted values. It achieves a comparison depth of at most two, independent of the input length. [Efficient Ranking, Order Statistics, and Sorting under CKKS](https://www.usenix.org/conference/usenixsecurity25/presentation/mazzone). Earlier sorting methods have depths that grow with the input length $N$, with $O(k\log_k^2 N)$ for a $k$-way CKKS sorting network and $O(\log_2^2 N)$ for bitonic sorting with CKKS-to-FHEW scheme switching. [Efficient Sorting with a $k$-Way Sorting Network](https://eprint.iacr.org/2021/551) and [PEGASUS](https://eprint.iacr.org/2020/1606).
 
 ## Example: encrypted linear-model inference
 
