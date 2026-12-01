@@ -46,26 +46,52 @@ $$
 
 ## The IND-CPA game
 
-1. The challenger samples $(pk,sk)\leftarrow\operatorname{KeyGen}(1^\lambda)$ and gives $pk$ to $\mathcal A$.
-2. The adversary chooses admissible messages $m_0,m_1$ of equal length.
-3. The challenger samples a uniform bit $b$ and returns $c^*\leftarrow\operatorname{Enc}_{pk}(m_b)$ with fresh randomness.
-4. The adversary outputs a guess $b'$.
+Indistinguishability under chosen-plaintext attack (IND-CPA) requires that an adversary cannot distinguish encryptions of two chosen messages with non-negligible advantage.
 
-The adversary can encrypt further messages on its own using the public key. Its guessing advantage is
+For public-key encryption, the security game between a challenger and an adversary $\mathcal A$ proceeds as follows:
+
+1. **Setup:** The challenger generates $(pk,sk)\leftarrow\operatorname{KeyGen}(1^\lambda)$ and gives $pk$ to $\mathcal A$.
+
+2. **Encryption queries:** The adversary may query the encryption oracle
+
+    $$
+    \mathcal O_{\mathrm{Enc}}(m)
+    =\operatorname{Enc}_{pk}(m),
+    $$
+
+    which uses fresh randomness for each query.
+
+3. **Challenge:** The adversary submits two admissible messages $m_0,m_1$ of equal length. The challenger samples a uniform bit $b\in\{0,1\}$ and returns the challenge ciphertext
+
+    $$
+    c^*\leftarrow\operatorname{Enc}_{pk}(m_b).
+    $$
+
+4. **Further encryption queries:** The adversary may continue querying $\mathcal O_{\mathrm{Enc}}$.
+
+5. **Guess:** The adversary outputs a guess $b'\in\{0,1\}$ and wins if $b'=b$.
+
+The encryption oracle is redundant for public-key encryption because the adversary can perform encryption independently using $pk$. No decryption oracle is provided.
+
+The adversary's advantage is defined as
 
 $$
 \operatorname{Adv}^{\mathrm{IND\text{-}CPA}}_{\Pi}(\mathcal A)
 =\left|\Pr[b'=b]-\frac12\right|.
 $$
 
-IND-CPA security requires negligible advantage for every PPT adversary. Let $V_b$ be the adversary's full view with the challenge bit fixed to $b$. For that same adversary and a uniform challenge bit, the two-world convention doubles the guessing advantage.
+An encryption scheme $\Pi$ is IND-CPA secure if this advantage is negligible in the security parameter $\lambda$ for every probabilistic polynomial-time (PPT) adversary $\mathcal A$.
+
+An alternative advantage convention measures the difference between the adversary's output probabilities in the two challenge worlds:
 
 $$
-\left|\Pr[\mathcal A(V_1)=1]-\Pr[\mathcal A(V_0)=1]\right|
-=2\left|\Pr[b'=b]-\frac12\right|.
+\begin{aligned}
+&\left|\Pr[b'=1\mid b=1]-\Pr[b'=1\mid b=0]\right|\\
+&=2\left|\Pr[b'=b]-\frac12\right|.
+\end{aligned}
 $$
 
-See [Boneh and Shoup, Chapter 11](https://crypto.stanford.edu/~dabo/cryptobook/).
+The two conventions differ by a constant factor of two and yield equivalent security definitions. See also [Boneh and Shoup, Chapter 11](https://crypto.stanford.edu/~dabo/cryptobook/).
 
 ## Security reduction
 
